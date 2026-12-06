@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>CA$H ✕ CATCH</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="캐쉬캐치">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Black+Han+Sans&family=Orbitron:wght@700;900&family=Do+Hyeon&family=Noto+Sans+KR:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button class="brand" id="brandBtn" aria-label="로비로"><span class="cash">CA$H</span><span class="x">✕</span><span class="catch">CATCH</span></button>
+    <div class="conn" id="conn"></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="micBtn" hidden aria-label="마이크 켜기" title="마이크 (기본 꺼짐)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="mic-body" d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7" fill="none"/><path class="mic-slash" d="M4 4l16 16" fill="none"/></svg>
+      </button>
+      <button class="icon-btn" id="gearBtn" aria-label="설정">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="screen"></main>
+</div>
+
+<div class="modal" id="settings" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h2>설정</h2><button class="icon-btn close" data-close aria-label="닫기">✕</button></div>
+    <label class="slider-row" for="sfxVol"><span>효과음</span><input type="range" id="sfxVol" min="0" max="1" step="0.05"><output id="sfxOut"></output></label>
+    <label class="slider-row" for="musicVol"><span>배경음악</span><input type="range" id="musicVol" min="0" max="1" step="0.05"><output id="musicOut"></output></label>
+    <label class="slider-row toggle-row" for="streamerTg"><span>스트리밍 모드<small>방송·화면공유 중 내 작전(배치 위치)을 가려요</small></span><input type="checkbox" id="streamerTg"></label>
+    <div class="row-btns"><button class="btn ghost" id="testSiren">사이렌 들어보기</button><button class="btn ghost" id="nickBtn">닉네임 변경</button></div>
+    <p class="fine" id="verLine"></p>
+  </div>
+</div>
+
+<div class="modal" id="rules" hidden>
+  <div class="sheet rules-sheet">
+    <div class="sheet-head"><h2>게임 방법</h2><button class="icon-btn close" data-close aria-label="닫기">✕</button></div>
+    <div class="rules-body" id="rulesBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="dialog" hidden><div class="sheet" id="dialogSheet"></div></div>
+<div id="fx" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
