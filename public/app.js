@@ -25,8 +25,11 @@ const TOKEN = { ace: 'img/t_ace.webp', shadow: 'img/t_shadow.webp', swat: 'img/t
 const FIG = { ace: 'img/c_ace.webp', shadow: 'img/c_shadow.webp', swat: 'img/c_swat.webp', hacker: 'img/c_hacker.webp', caught: 'img/c_caught.webp' };
 const TEAM_NAME = { A: '팀 A', B: '팀 B' };
 
+const watchRoom = new URLSearchParams(location.search).get('watch');
+const watchOnly = watchRoom !== null;
+
 const S = {
-  screen: 'title', nick: LS('cc_nick') || '', net: new Net(), v: null, clockOff: 0,
+  screen: 'title', nick: watchOnly ? '관전봇' : LS('cc_nick') || '', net: new Net(watchOnly ? crypto.randomUUID() : undefined), v: null, clockOff: 0,
   draft: {}, sel: null, phaseKey: '', mapKey: '', turnKey: '', voice: null, rooms: [],
   pan: { x: 0, y: 0, z: 1 }, revealing: false, autoFill: false, lastTick: -1,
 };
@@ -130,16 +133,18 @@ async function renderLobby() {
   $('#screen').innerHTML = `
   <section class="lobby pad scroll">
     <div class="lobby-head">
-      <div><h1>작전 대기실 목록</h1><p>${esc(S.nick)} 님, 들어갈 방을 고르거나 새로 만드세요.</p></div>
-      <div class="acts"><button class="btn ghost" id="tutBtn2">튜토리얼</button><button class="btn ghost" id="rulesBtn">룰 보기</button><button class="btn" id="practiceBtn">봇과 연습</button><button class="btn gold" id="newBtn">방 만들기</button></div>
+      <div><h1>${watchOnly ? '방송용 관전' : '작전 대기실 목록'}</h1><p>${watchOnly ? '송출할 방을 선택하세요. 공개된 결과만 표시됩니다.' : `${esc(S.nick)} 님, 들어갈 방을 고르거나 새로 만드세요.`}</p></div>
+      ${watchOnly ? '' : `<div class="acts"><button class="btn ghost" id="tutBtn2">튜토리얼</button><button class="btn ghost" id="rulesBtn">룰 보기</button><button class="btn" id="practiceBtn">봇과 연습</button><button class="btn gold" id="newBtn">방 만들기</button></div>`}
     </div>
     ${S.net.online ? '' : '<div class="notice">서버에 연결되지 않았어요. 지금은 이 기기 안에서 봇과 함께 플레이하는 연습 모드예요. 서버에 올리면 친구와 같은 방에서 할 수 있어요.</div>'}
     <div class="rooms" id="roomList"></div>
   </section>`;
-  $('#newBtn').onclick = createRoomDialog;
-  $('#practiceBtn').onclick = async () => { A.play('select'); const r = await S.net.createRoom({ name: `${S.nick}의 연습실`, mode: '1v1', botDiff: 'normal' }); S.autoFill = true; joinRoom(r.id); };
-  $('#rulesBtn').onclick = showRules;
-  $('#tutBtn2').onclick = showTutorial;
+  if (!watchOnly) {
+    $('#newBtn').onclick = createRoomDialog;
+    $('#practiceBtn').onclick = async () => { A.play('select'); const r = await S.net.createRoom({ name: `${S.nick}의 연습실`, mode: '1v1', botDiff: 'normal' }); S.autoFill = true; joinRoom(r.id); };
+    $('#rulesBtn').onclick = showRules;
+    $('#tutBtn2').onclick = showTutorial;
+  }
   await refreshRooms();
   clearInterval(S.lobbyT); S.lobbyT = setInterval(() => { if (S.screen === 'lobby') refreshRooms(); else clearInterval(S.lobbyT); }, 3000);
 }
@@ -152,7 +157,7 @@ async function refreshRooms() {
       <span class="ppl">${r.players}/${r.max}<small>${r.humans}명 접속</small></span>
       <span class="meta"><span class="chip">${KINDS[r.mode] || MODES[r.mode]?.label || r.mode}</span>${r.rounds ? `<span class="chip">${r.rounds}라운드</span>` : ''}${r.custom ? '<span class="chip">커스텀</span>' : ''}<span class="chip ${r.phase === 'wait' ? 'wait' : 'live'}">${r.phase === 'wait' ? '대기 중' : '작전 중'}</span><span class="chip">#${esc(r.id.slice(0, 5))}</span>${r.specs ? `<span class="chip">👁 ${r.specs}</span>` : ''}</span>
     </button><button class="btn small ghost spec-btn" data-spec="${esc(r.id)}">👁 관전</button></div>`).join('');
-  $$('.room-card', box).forEach(b => b.onclick = () => { A.play('select'); joinRoom(b.dataset.id, !!b.dataset.live); });
+  $$('.room-card', box).forEach(b => b.onclick = () => { A.play('select'); joinRoom(b.dataset.id, watchOnly || !!b.dataset.live); });
   $$('[data-spec]', box).forEach(b => b.onclick = () => { A.play('select'); joinRoom(b.dataset.spec, true); });
 }
 function createRoomDialog() {
@@ -177,8 +182,8 @@ function createRoomDialog() {
 function joinRoom(id, spectate) {
   S.screen = 'room'; S.v = null; S.phaseKey = ''; S.mapKey = ''; S.turnKey = '';
   $('#screen').innerHTML = `<div class="empty" style="margin:40px 16px">방에 들어가는 중…</div>`;
-  $('#micBtn').hidden = false; setMicUi(false);
-  S.voice?.close(); S.voice = new Voice(S.net, S.net.pid);
+  $('#micBtn').hidden = !!spectate; setMicUi(false);
+  S.voice?.close(); S.voice = spectate ? null : new Voice(S.net, S.net.pid);
   S.net.join(id, S.nick, onMsg, spectate);
   if (spectate) toast('관전 모드: 작전(배치) 장면은 보이지 않고, 공개된 결과만 볼 수 있어요');
 }
@@ -258,6 +263,7 @@ function renderWaiting() {
   $('#screen').innerHTML = `
   <section class="waiting pad scroll">
     <div class="wait-head"><h1>${esc(v.room.name)}</h1><span class="chip">${esc(cfg.label || KINDS[kind])}</span><span class="chip">${v.rounds}라운드</span><span class="chip">건물 ${cfg.buildings}곳</span><span class="chip">#${esc(v.room.id.slice(0, 5))}</span>
+      ${S.net.online && !watchOnly ? '<button class="btn small ghost" id="watchLink">관전 링크 복사</button>' : ''}
       <button class="btn small ghost" id="leaveBtn" style="margin-left:auto">나가기</button></div>
     <button class="rules-cta" id="rulesCta"><img src="${TOKEN.ace}" alt=""><div><b>룰 보기</b><span>에이스·쉐도우·스와트·해커, 판정 방법을 그림으로 정리했어요</span></div></button>
     <p class="fine">${kindNote} 인원이 늘면 지도와 건물도 늘어나요 (지금 ${cfg.buildings}곳).</p>
@@ -280,6 +286,18 @@ function renderWaiting() {
     </div>
   </section>`;
   $('#leaveBtn').onclick = confirmLeave;
+  const watchLink = $('#watchLink');
+  if (watchLink) watchLink.onclick = async () => {
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set('watch', v.room.id);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast('관전 링크를 복사했어요');
+    } catch {
+      dialog(`<div class="sheet-head"><h2>관전 링크</h2><button class="icon-btn close" data-close aria-label="닫기">✕</button></div>
+        <input type="text" aria-label="관전 링크" value="${esc(url.href)}" readonly>`, sh => $('input', sh).select());
+    }
+  };
   $('#rulesCta').onclick = showRules;
   $$('[data-move]').forEach(b => b.onclick = () => { A.play('select'); S.net.send({ t: 'team', team: b.dataset.move }); });
   $$('[data-addbot]').forEach(b => b.onclick = () => { A.play('place'); S.net.send({ t: 'addBot', team: b.dataset.addbot, diff: S.botDiff || v.room.botDiff }); });
@@ -1193,6 +1211,11 @@ async function toggleMic() {
 A.setMusicFile('music/cold_case_protocol.mp3', ['music/glass_circuit_atlas.mp3', 'music/mirror_key.mp3', 'music/glass_tactics.mp3']);
 document.addEventListener('pointerdown', () => A.init());
 bindSettings();
-renderTitle();
-S.net.detect().then(setConn);
+if (!watchOnly) renderTitle();
+S.net.detect().then(online => {
+  setConn();
+  if (!watchOnly) return;
+  if (online && watchRoom) joinRoom(watchRoom, true);
+  else renderLobby();
+});
 setConn();

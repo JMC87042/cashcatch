@@ -1,7 +1,7 @@
 // CA$H ✕ CATCH — 공용 게임 엔진 (서버 Durable Object와 브라우저 로컬 모드가 같이 씀)
 // DOM 없음. 순수 로직 + 방(RoomCore) 진행.
 
-export const VERSION = 'v09';
+export const VERSION = 'v10';
 
 // 연출 시간(ms) — 서버와 화면이 같은 값을 씀
 export const PACE = { intel: 5600, intro: 7500, nightfall: 2600, lock: 2600, revealIntro: 3400, perEvent: 5200, revealOutro: 5800, halftime: 10000, revealMax: 40000 };

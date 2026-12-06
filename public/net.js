@@ -11,7 +11,7 @@ export function myId() {
 }
 
 export class Net {
-  constructor() { this.online = false; this.ws = null; this.onMsg = () => { }; this.local = new Map(); this.pid = myId(); }
+  constructor(pid = myId()) { this.online = false; this.ws = null; this.onMsg = () => { }; this.local = new Map(); this.pid = pid; }
   async detect() {
     if (location.protocol === 'file:') return (this.online = false);
     try {
