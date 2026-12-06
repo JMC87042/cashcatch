@@ -150,7 +150,7 @@ async function renderLobby() {
 }
 async function refreshRooms() {
   const list = await S.net.listRooms(); const box = $('#roomList'); if (!box) return;
-  if (!list.length) { box.innerHTML = `<div class="empty"><b>열린 방이 없어요</b>방을 만들고 친구에게 알려 주거나, 봇과 먼저 연습해 보세요.</div>`; return; }
+  if (!list.length) { box.innerHTML = `<div class="empty"><b>열린 방이 없어요</b>${watchOnly ? '온라인 방이 열리면 여기에 표시돼요.' : '방을 만들고 친구에게 알려 주거나, 봇과 먼저 연습해 보세요.'}</div>`; return; }
   box.innerHTML = list.map(r => `
     <div class="room-wrap"><button class="room-card" data-id="${esc(r.id)}" ${r.phase !== 'wait' ? 'data-live="1"' : ''}>
       <span class="nm">${esc(r.name)}</span>
@@ -493,11 +493,11 @@ function buildGame() {
   const big = (M?.buildings?.length || 0) > 16;
   CITY = big ? CITY24 : CITY16; ROADS = big ? ROADS24 : ROADS16; CITYIMG = big ? 'img/city24.webp' : 'img/city.webp';
   $('#screen').innerHTML = `
-  <section class="game">
+  <section class="game${watchOnly ? ' watch-game' : ''}">
     <div class="pad"><div class="hud" id="hud"></div><div class="rolebar" id="rolebar"></div></div>
-    <div class="mapwrap" id="mapwrap"><div class="world" id="world"><div class="city" id="city" style="width:${CITY.W}px;height:${CITY.H}px"><img class="citybg" src="${CITYIMG}" alt="" draggable="false"><canvas class="traffic" id="traffic" width="${CITY.W / 2}" height="${CITY.H / 2}"></canvas><div class="spot s1"></div><div class="spot s2"></div></div><div class="labels" id="labels"></div></div>
+    <div class="map-area"><div class="mapwrap" id="mapwrap"><div class="world" id="world"><div class="city" id="city" style="width:${CITY.W}px;height:${CITY.H}px"><img class="citybg" src="${CITYIMG}" alt="" draggable="false"><canvas class="traffic" id="traffic" width="${CITY.W / 2}" height="${CITY.H / 2}"></canvas><div class="spot s1"></div><div class="spot s2"></div></div><div class="labels" id="labels"></div></div>
       <div class="intel" id="intel"></div><div class="waitmover" id="waitmover" hidden></div><div class="spec-cover" id="specCover" hidden></div>
-      <div class="zoomer"><button id="zIn" aria-label="확대">+</button><button id="zOut" aria-label="축소">−</button></div></div>
+      <div class="zoomer"><button id="zIn" aria-label="확대">+</button><button id="zOut" aria-label="축소">−</button></div></div></div>
     <div class="pad"><div class="tray" id="tray"></div><div class="actionbar"><div class="readyline" id="readyline"></div><button class="btn ghost peek-btn" id="peekBtn" aria-label="꾹 눌러 내 배치 보기">👁 꾹 눌러 보기</button><button class="btn gold" id="confirmBtn">작전 확정</button></div></div>
   </section>`;
   const world = $('#city');
