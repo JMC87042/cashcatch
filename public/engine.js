@@ -1,17 +1,18 @@
 // CA$H ✕ CATCH — 공용 게임 엔진 (서버 Durable Object와 브라우저 로컬 모드가 같이 씀)
 // DOM 없음. 순수 로직 + 방(RoomCore) 진행.
 
-export const VERSION = 'v08';
+export const VERSION = 'v09';
 
 // 연출 시간(ms) — 서버와 화면이 같은 값을 씀
 export const PACE = { intel: 5600, intro: 7500, nightfall: 2600, lock: 2600, revealIntro: 3400, perEvent: 5200, revealOutro: 5800, halftime: 10000, revealMax: 40000 };
 export const revealDuration = n => Math.min(PACE.revealMax, PACE.revealIntro + PACE.perEvent * Math.max(n, 1) + PACE.revealOutro);
 
+const MAX_EXTRA_HACKER_USES = 2;
 export const MODES = {
-  '1v1': { label: '1 : 1', size: 1, buildings: 10, turns: 8, time: 25, lives: 2, aces: 1, shadowOwners: 1, shadows: 3, swats: 2, hackers: 2, extras: 4 },
-  '2v2': { label: '2 : 2', size: 2, buildings: 10, turns: 8, time: 35, lives: 2, aces: 1, shadowOwners: 1, shadows: 3, swats: 2, hackers: 2, extras: 4 },
-  '3v3': { label: '3 : 3', size: 3, buildings: 13, turns: 8, time: 40, lives: 4, aces: 2, shadowOwners: 1, shadows: 3, swats: 3, hackers: 3, extras: 6 },
-  '4v4': { label: '4 : 4', size: 4, buildings: 16, turns: 8, time: 45, lives: 4, aces: 2, shadowOwners: 2, shadows: 4, swats: 4, hackers: 4, extras: 8 },
+  '1v1': { label: '1 : 1', size: 1, buildings: 10, turns: 8, time: 25, lives: 2, aces: 1, shadowOwners: 1, shadows: 3, swats: 2, hackers: 2, extras: MAX_EXTRA_HACKER_USES },
+  '2v2': { label: '2 : 2', size: 2, buildings: 10, turns: 8, time: 35, lives: 2, aces: 1, shadowOwners: 1, shadows: 3, swats: 2, hackers: 2, extras: MAX_EXTRA_HACKER_USES },
+  '3v3': { label: '3 : 3', size: 3, buildings: 13, turns: 8, time: 40, lives: 4, aces: 2, shadowOwners: 1, shadows: 3, swats: 2, hackers: 2, extras: MAX_EXTRA_HACKER_USES },
+  '4v4': { label: '4 : 4', size: 4, buildings: 16, turns: 8, time: 45, lives: 4, aces: 2, shadowOwners: 2, shadows: 4, swats: 2, hackers: 2, extras: MAX_EXTRA_HACKER_USES },
   'solo8': { label: '개인전·토너먼트 (1인당)', size: 4, solo: true, buildings: 24, turns: 8, time: 45, lives: 3, aces: 4, shadowOwners: 4, shadows: 3, swats: 4, hackers: 4, extras: 0 },
 };
 
@@ -52,6 +53,8 @@ export const mulOf = v => MULT[Math.min(v, 2)];
 // 게임 종류: 팀전(인원 달라도 됨) / 개인전 / 토너먼트(개인 서바이벌)
 export const KINDS = { team: '팀전', solo: '개인전', tour: '토너먼트' };
 export const MAX_PLAYERS = 8, TEAM_MAX = 4;
+export const MIN_ROUNDS = 1, MAX_ROUNDS = 7;
+export const MIN_TURNS = 4, MAX_TURNS = 12;
 export const ROUND_GAP = 14000;
 export const ROUND_POINTS = [10, 7, 5, 4, 3, 2, 1, 1];
 export function buildingsFor(n) { return n <= 2 ? 10 : n <= 4 ? 13 : n <= 6 ? 16 : 24; }
@@ -326,7 +329,10 @@ export class RoomCore {
     c.buildings = buildingsFor(n); c.kind = this.mode; c.size = this.mode === 'team' ? TEAM_MAX : MAX_PLAYERS;
     return { ...c, shadowHit: false, ambush: true };
   }
-  get cfg() { return { ...this.baseCfg, ...(this.customOn ? this.custom || {} : {}), customOn: !!this.customOn, rounds: this.rounds }; }
+  get cfg() {
+    const cfg = { ...this.baseCfg, ...(this.customOn ? this.custom : {}) };
+    return { ...cfg, turns: this.turns ?? cfg.turns, customOn: !!this.customOn, rounds: this.rounds };
+  }
   teamCap(t) { return this.mode === 'team' ? TEAM_MAX : MAX_PLAYERS - 1; }
   orderOf(t) { const ids = this.team(t).map(m => m.id), o = this.order[t] || []; return [...o.filter(id => ids.includes(id)), ...ids.filter(id => !o.includes(id))]; }
   summary() {
@@ -381,7 +387,8 @@ export class RoomCore {
     const host = pid === this.hostId;
     switch (msg.t) {
       case 'team': if (this.phase === 'wait' && (msg.team === 'A' || msg.team === 'B') && this.team(msg.team).length < this.teamCap(msg.team)) { m.team = msg.team; this.changed(); } break;
-      case 'rounds': if (host && this.phase === 'wait') { const v = Math.round(+msg.v); if (v >= 3 && v <= 7) { this.rounds = v; this.changed(); } } break;
+      case 'rounds': if (host && this.phase === 'wait') { const v = Math.round(+msg.v); if (v >= MIN_ROUNDS && v <= MAX_ROUNDS) { this.rounds = v; this.changed(); } } break;
+      case 'turns': if (host && this.phase === 'wait' && Number.isInteger(msg.v) && msg.v >= MIN_TURNS && msg.v <= MAX_TURNS) { this.turns = msg.v; this.changed(); } break;
       case 'order': if (this.phase === 'wait') { // 팀 안 지휘 순서: 방장 또는 같은 팀원이 바꿈
         const x = this.member(msg.id); if (!x || (!host && x.team !== m.team)) break;
         const o = this.orderOf(x.team), i = o.indexOf(x.id), j = i + (msg.dir < 0 ? -1 : 1);
@@ -402,7 +409,7 @@ export class RoomCore {
         if ('on' in msg) { this.customOn = !!msg.on; this.changed(); break; }
         if (!this.customOn) break; // 커스텀 모드에서만 바꿀 수 있음
         if (msg.reset) { this.custom = {}; this.changed(); break; }
-        const lim = { shadows: [1, 8], lives: [1, 9], extras: [0, 8], turns: [4, 12], time: [15, 90] };
+        const lim = { shadows: [1, 8], lives: [1, 9], extras: [0, MAX_EXTRA_HACKER_USES], turns: [MIN_TURNS, MAX_TURNS], time: [15, 90] };
         if (msg.k === 'shadowHit' || msg.k === 'ambush') C[msg.k] = !!msg.v;
         else if (lim[msg.k]) { const [a, b] = lim[msg.k]; const v = Math.round(+msg.v); if (Number.isFinite(v)) C[msg.k] = Math.max(a, Math.min(b, v)); }
         const D = this.baseCfg;

@@ -1,5 +1,5 @@
 // CA$H ✕ CATCH — 화면/조작
-import { MODES, KINDS, CAT, baseValue, mulOf, legalFor, PIECE_NAME, DIFF_LABEL, VERSION, PACE } from './engine.js';
+import { MODES, KINDS, CAT, baseValue, mulOf, legalFor, PIECE_NAME, DIFF_LABEL, VERSION, PACE, MIN_ROUNDS, MAX_ROUNDS, MIN_TURNS, MAX_TURNS, ROUND_POINTS } from './engine.js';
 import { Net } from './net.js';
 import { Audio2 as A } from './audio.js';
 import { Voice } from './voice.js';
@@ -254,7 +254,7 @@ function renderWaiting() {
   const full = kind === 'tour' ? total >= 3 : a1 >= 1 && b1 >= 1;
   const kindNote = kind === 'team' ? '팀 인원이 달라도 돼요(예: 2:1). 말 구성은 큰 팀 기준으로 양쪽 똑같아요.'
     : kind === 'solo' ? '개인전: 두 그룹으로 나뉘어 도둑·경찰을 번갈아 하지만 점수는 각자. 인원이 달라도 돼요 — 경찰 말은 도둑 수만큼, 도둑이 적으면 목숨을 더 줘요.'
-    : '토너먼트: 라운드마다 개인전을 하고 하위권이 탈락해요. 마지막 라운드는 2명, 끝까지 살아남은 1명이 우승!';
+    : '토너먼트: 라운드마다 개인전을 하고 하위권이 탈락해요. 1라운드만 하면 그 라운드 1위가 우승해요.';
   $('#screen').innerHTML = `
   <section class="waiting pad scroll">
     <div class="wait-head"><h1>${esc(v.room.name)}</h1><span class="chip">${esc(cfg.label || KINDS[kind])}</span><span class="chip">${v.rounds}라운드</span><span class="chip">건물 ${cfg.buildings}곳</span><span class="chip">#${esc(v.room.id.slice(0, 5))}</span>
@@ -266,7 +266,9 @@ function renderWaiting() {
     <p class="fine">${kind === 'tour' ? '토너먼트는 라운드마다 그룹을 새로 섞어요.' : `1라운드 전반에 도둑을 할 ${kind === 'team' ? '팀' : '그룹'}: <b>${v.room.firstPick === 'A' ? 'A' : v.room.firstPick === 'B' ? 'B' : '시작할 때 무작위'}</b> · 라운드마다 번갈아 먼저 도둑을 해요.`}</p>
     <div class="host-panel">
       <div class="field"><span>라운드 수 <b id="rndVal">${v.rounds}</b> ${kind === 'team' ? `(먼저 ${Math.floor(v.rounds / 2) + 1}승 하면 끝)` : kind === 'solo' ? '(라운드 순위 점수 합계로 우승)' : '(라운드마다 하위권 탈락)'}</span>
-        <input type="range" id="rndSlider" min="3" max="7" step="1" value="${v.rounds}" ${host ? '' : 'disabled'} aria-label="라운드 수"><div class="rnd-ticks"><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div></div>
+        <input type="range" id="rndSlider" min="${MIN_ROUNDS}" max="${MAX_ROUNDS}" step="1" value="${v.rounds}" ${host ? '' : 'disabled'} aria-label="라운드 수"><div class="rnd-ticks">${Array.from({ length: MAX_ROUNDS - MIN_ROUNDS + 1 }, (_, i) => `<span>${i + MIN_ROUNDS}</span>`).join('')}</div></div>
+      <div class="field"><span>전반·후반 각각 최대 <b id="turnVal">${cfg.turns}</b>턴</span>
+        <input type="range" id="turnSlider" min="${MIN_TURNS}" max="${MAX_TURNS}" step="1" value="${cfg.turns}" ${host ? '' : 'disabled'} aria-label="전반·후반 각각 최대 턴 수"></div>
       ${host ? `<div class="field"><span>방식</span><div class="seg" id="wMode">${Object.entries(KINDS).map(([k, l]) => `<button data-v="${k}" class="${k === kind ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${kind !== 'tour' ? `<div class="field"><span>1라운드 전반에 도둑 할 쪽</span><div class="seg" id="wFirst">${[['A', 'A 도둑 먼저'], ['B', 'B 도둑 먼저'], ['rand', '무작위']].map(([k, l]) => `<button data-v="${k}" class="${k === (v.room.firstPick || 'rand') ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="field"><span>봇 난이도 (새로 넣는 봇)</span><div class="seg" id="wDiff">${Object.entries(DIFF_LABEL).map(([k, l]) => `<button data-v="${k}" class="${k === (S.botDiff || v.room.botDiff) ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
@@ -287,6 +289,9 @@ function renderWaiting() {
   if (host) {
     $$('#wMode button').forEach(b => b.onclick = () => { A.play('click'); S.net.send({ t: 'mode', mode: b.dataset.v }); });
     const rs = $('#rndSlider'); rs.oninput = () => { $('#rndVal').textContent = rs.value; }; rs.onchange = () => { A.play('click'); S.net.send({ t: 'rounds', v: +rs.value }); };
+    const ts = $('#turnSlider');
+    ts.oninput = () => { $('#turnVal').textContent = ts.value; };
+    ts.onchange = () => { A.play('click'); S.net.send({ t: 'turns', v: +ts.value }); };
     $$('#wFirst button').forEach(b => b.onclick = () => { A.play('click'); S.net.send({ t: 'firstThief', v: b.dataset.v }); });
     $$('#wDiff button').forEach(b => b.onclick = () => { A.play('click'); S.botDiff = b.dataset.v; $$('#wDiff button').forEach(x => x.classList.toggle('on', x === b)); });
     $('#fillBtn').onclick = () => { A.play('place'); S.net.send({ t: 'fillBots', diff: S.botDiff || v.room.botDiff }); };
@@ -305,7 +310,7 @@ function customPanel(v, host) {
     ${host ? `<button data-cstep="${k}:-${step}" aria-label="줄이기">−</button>` : ''}<b>${cfg[k]}${unit}</b>${host ? `<button data-cstep="${k}:${step}" aria-label="늘리기">+</button>` : ''}</div><em>기본 ${D[k]}${unit}</em></div>`;
   const b = (k, label, on, off) => `<div class="crow ${changed(k) ? 'chg' : ''}"><span>${label}</span><div class="seg mini">
     ${host ? `<button data-cbool="${k}:1" class="${cfg[k] ? 'on' : ''}">${on}</button><button data-cbool="${k}:0" class="${!cfg[k] ? 'on' : ''}">${off}</button>` : `<b>${cfg[k] ? on : off}</b>`}</div><em>기본 ${D[k] ? on : off}</em></div>`;
-  const nChg = ['shadowHit', 'shadows', 'lives', 'extras', 'turns', 'time', 'ambush'].filter(changed).length;
+  const nChg = ['shadowHit', 'shadows', 'lives', 'extras', 'time', 'ambush'].filter(changed).length;
   const on = !!v.room.customOn;
   const modeSel = `<div class="field"><span>규칙</span>${host ? `<div class="seg" id="wRule"><button data-on="0" class="${!on ? 'on' : ''}">기본 규칙</button><button data-on="1" class="${on ? 'on' : ''}">커스텀 모드</button></div>` : `<b>${on ? '커스텀 모드' : '기본 규칙'}</b>`}</div>`;
   if (!on) return `<div class="custom-panel">${modeSel}<p class="fine" style="margin:6px 0 0">기본 규칙: 쉐도우는 쓸 때마다 사용 횟수 -1(잡혀도 팀 목숨 그대로) · 도둑 목숨 ${D.lives}개 · 쉐도우 ${D.shadows}회${host ? ' · 목숨·쉐도우 개수 등을 바꾸려면 [커스텀 모드]를 고르세요' : ''}</p></div>`;
@@ -316,7 +321,6 @@ function customPanel(v, host) {
     ${n('shadows', '쉐도우 사용 횟수', 1, '회')}
     ${n('lives', cfg.solo ? '도둑 목숨 (1인당)' : '도둑 목숨', 1, '개')}
     ${n('extras', '추가 해커 사용 횟수', 1, '회', cfg.solo)}
-    ${n('turns', '한 쪽당 턴 수', 1, '턴')}
     ${n('time', '배치 시간 (팀마다)', 5, '초')}
     ${b('ambush', '잠복 (에이스 쉬면 다음 턴 ×1.5)', '켬', '끔')}
     ${host && nChg ? '<button class="btn small ghost" id="cReset">기본값으로 되돌리기</button>' : ''}
@@ -363,8 +367,8 @@ function showTutorial() {
     ['방식 · 라운드', `<ul>
       <li><b>팀전</b>: 팀 인원이 달라도 돼요(2:1 등). 말 구성은 큰 팀 기준으로 양쪽 똑같아요. 대기실에서 <b>팀 안 지휘 순서</b>를 정하면 1턴은 1번, 2턴은 2번… 돌아가며 팀 말 전부를 움직여요.</li>
       <li><b>개인전</b>: 최대 8명. 두 그룹이 도둑·경찰을 번갈아 하지만 점수는 각자. 인원이 달라도 경찰 말은 도둑 수만큼 생기고, 도둑이 적으면 목숨을 더 줘요.</li>
-      <li><b>토너먼트</b>: 라운드마다 개인전을 하고 하위권이 탈락. 마지막 라운드는 2명, 끝까지 남은 1명이 우승.</li>
-      <li><b>라운드</b>: 모든 방식에서 3~7라운드 (대기실 슬라이더). 라운드 = 전반+후반 한 판. 팀전은 먼저 과반 승리, 개인전은 라운드 순위 점수(1등 10·2등 7·3등 5·4등 4…) 합계.</li>
+      <li><b>토너먼트</b>: 라운드마다 개인전을 하고 하위권이 탈락해요. 여러 라운드면 마지막 2명이 결승을 치르고, 한 라운드면 그 라운드 1위가 우승해요.</li>
+      <li><b>라운드</b>: 모든 방식에서 1~7라운드, 전반·후반 각각 최대 4~12턴 (대기실 슬라이더). 라운드 = 전반+후반 한 판. 팀전은 먼저 과반 승리, 개인전은 라운드 순위 점수(1등 10·2등 7·3등 5·4등 4…) 합계.</li>
       <li>인원이 늘면 건물도 늘어요: 2명 10곳 · 4명 13곳 · 6명 16곳 · 7~8명 24곳.</li></ul>`],
     ['인원별 말 구성 (큰 팀 기준)', `<div class="tbl-wrap"><table class="tbl"><tr><th>모드</th><th>도둑</th><th>경찰</th></tr>
       ${Object.values(MODES).map(m => `<tr><td>${m.label}<br><small>건물 ${m.buildings}</small></td><td>${m.solo ? '1인당 ' : ''}에이스 ${m.solo ? 1 : m.aces}<br><b>목숨 ${m.lives}</b> · 쉐도우 ${m.shadows}회</td><td>${m.solo ? '1인당 스와트 1 · 해커 1' : `스와트 ${m.swats} · 해커 ${m.hackers - 1}<br>추가 해커 ${m.extras}회`}</td></tr>`).join('')}</table></div>
@@ -385,7 +389,7 @@ function showTutorial() {
       <li>톱니바퀴에서 효과음·음악 볼륨 조절.</li>
       <li><b>관전:</b> 로비 방 목록의 [👁 관전]으로 들어가요. 진행 중인 방도 관전 가능. 작전(배치) 장면은 가려지고, 감시 모니터 개수와 공개된 결과만 보여요.</li>
       <li><b>스트리밍 모드:</b> 톱니바퀴에서 켜면 방송·화면공유 중에도 내 배치 위치가 화면에 안 보여요. [👁 꾹 눌러 보기]를 누르고 있는 동안만 잠깐 보여요.</li>
-      <li><b>커스텀 룰:</b> 방장은 대기실의 [커스텀 룰]에서 쉐도우가 잡힐 때 도둑 목숨도 깎을지, 쉐도우 사용 횟수·도둑 목숨·추가 해커 횟수·턴 수·배치 시간·잠복을 바꿀 수 있어요.</li>
+      <li><b>커스텀 룰:</b> 방장은 대기실의 [커스텀 룰]에서 쉐도우가 잡힐 때 도둑 목숨도 깎을지, 쉐도우 사용 횟수·도둑 목숨·추가 해커 횟수·배치 시간·잠복을 바꿀 수 있어요. 턴과 라운드 수는 대기실에서 바로 바꿀 수 있어요.</li>
       <li>처음이면 로비의 <b>[봇과 연습]</b>으로 1:1부터 해 보세요!</li></ul>`],
   ];
   let i = 0;
@@ -449,7 +453,7 @@ function showRules() {
   <section><h3>방식 · 라운드</h3><ul>
     <li><b>라운드</b>: 모든 방식 3~7라운드(대기실 슬라이더). 라운드 = 전반+후반 한 판.</li>
     <li><b>팀전</b>: 2:1처럼 인원이 달라도 OK. 대기실에서 정한 <b>팀 안 지휘 순서</b>대로 턴마다 한 명씩 돌아가며 지휘해요.</li>
-    <li><b>토너먼트</b>: 라운드마다 개인전, 하위권 탈락 → 마지막 2명 결승. 탈락자는 관전 화면으로 봐요.</li>
+    <li><b>토너먼트</b>: 여러 라운드면 하위권이 탈락해 마지막 2명이 결승을 치러요. 한 라운드면 해당 라운드 1위가 우승해요.</li>
   </ul></section>
   <section><h3>개인전</h3><ul>
     <li>최대 8명이 두 그룹으로 나뉘어(인원 달라도 OK) 도둑·경찰을 한 번씩 하지만, <b>점수는 각자</b>예요. 같은 편도 순위 경쟁자!</li>
@@ -1093,7 +1097,7 @@ async function showSeries(final) {
       <p class="sub" style="margin-top:8px">먼저 ${Math.floor(Sr.total / 2) + 1}승 하면 우승 · 동률이면 누적 털이 금액</p>`;
   } else {
     const pts = Object.entries(Sr.points).sort((x, y) => y[1] - x[1]);
-    const gained = Object.fromEntries((last.ranking || []).map((r, i) => [r.id, [10, 7, 5, 4, 3, 2, 1, 1][i] ?? 1]));
+    const gained = Object.fromEntries((last.ranking || []).map((r, i) => [r.id, ROUND_POINTS[i] ?? 1]));
     const outNow = new Set(last.out || []);
     const outAll = new Map((Sr.out || []).map(o => [o.id, o.round]));
     if (final) title = kind === 'tour' ? `🏆 ${nickOf(Sr.winner)} 우승` : `🏆 ${nickOf(Sr.winner)} 우승`;
