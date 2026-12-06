@@ -165,8 +165,10 @@ input[type=text] { width: 100%; background: rgba(0, 0, 0, .35); border: 1px soli
 .rolebar .rt { margin-left: auto; font: 12px var(--f-mono); color: var(--muted); }
 
 .map-area { display: flex; flex: 1; min-height: 0; }
-.watch-game .map-area { container-type: size; display: grid; place-items: center; }
-.watch-game .mapwrap { width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
+@media (min-width: 768px) and (pointer: fine) {
+  .watch-game .map-area { container-type: size; display: grid; place-items: center; }
+  .watch-game .mapwrap { width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
+}
 
 .mapwrap { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
